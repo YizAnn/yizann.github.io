@@ -1,0 +1,1 @@
+(()=>{const image=document.getElementById("poster"),text=document.getElementById("text");const show=()=>{if(image.naturalWidth>0){image.hidden=false;text.className="sr"}};image.addEventListener("load",show);image.addEventListener("error",()=>{image.hidden=true;text.className="reading"});if(image.complete)show()})();

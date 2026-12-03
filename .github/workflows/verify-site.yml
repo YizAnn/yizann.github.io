@@ -24,3 +24,5 @@ jobs:
           /tmp/yizann-test-venv/bin/pip install playwright==1.57.0
       - name: Browser regression
         run: /tmp/yizann-test-venv/bin/python .github/scripts/browser_site.py
+      - name: Synthetic artwork package regression
+        run: /tmp/yizann-test-venv/bin/python .github/scripts/test_artwork_scope.py

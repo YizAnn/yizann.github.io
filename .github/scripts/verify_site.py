@@ -74,15 +74,29 @@ def resolve_local(raw, source):
     return p, u.fragment
 
 
+def allowed_art_path(name):
+    parts = name.split("/")
+    if len(parts) < 3 or parts[0] != "art" or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", parts[1]) or len(parts[1]) > 80 or len(name) > 330:
+        return False
+    reserved = {"con", "prn", "aux", "nul"} | {f"{p}{i}" for p in ("com", "lpt") for i in range(1, 10)}
+    for part in parts[1:]:
+        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}", part) or part.endswith(".") or part.split(".")[0].lower() in reserved or part.lower() in {"node_modules", "private", "drafts", "history", "secrets", "users"}:
+            return False
+    return parts[2:] == ["index.html"] or Path(parts[-1]).suffix.lower() in {".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".woff2", ".txt"}
+
+
 def main():
     # Restrict tracked public files to explicit site paths and maintenance code.
     tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
     allowed = re.compile(r"(?:\.nojekyll|README\.md|404\.html|index\.html|preface/index\.html|birthday/22/index\.html|writing/[a-z0-9]+(?:-[a-z0-9]+)*/index\.html|styles/[a-zA-Z0-9_-]+\.css|scripts/[a-zA-Z0-9_-]+\.js|_cdn/static/[a-zA-Z0-9_.-]+\.(?:svg|png|webp|jpe?g|woff2|txt)|\.github/(?:workflows/[a-zA-Z0-9_-]+\.yml|scripts/[a-zA-Z0-9_-]+\.py))\Z")
     for name in filter(None, tracked):
-        check(bool(allowed.fullmatch(name)), f"Unexpected tracked path: {name}")
+        check(bool(allowed.fullmatch(name)) or allowed_art_path(name), f"Unexpected tracked path: {name}")
         check(not (ROOT / name).is_symlink(), f"Symlink: {name}")
     check((ROOT / ".nojekyll").is_file(), "Missing .nojekyll")
-    paths = list(BASE) + sorted(n for n in tracked if n.startswith("writing/") and n.endswith("/index.html"))
+    art_paths = [n for n in tracked if n.startswith("art/") and allowed_art_path(n)]
+    for name in art_paths:
+        check("/".join(name.split("/")[:2]) + "/index.html" in tracked, f"Orphan artwork asset: {name}")
+    paths = list(BASE) + sorted(n for n in tracked if n.startswith("writing/") and n.endswith("/index.html")) + sorted(n for n in art_paths if n.count("/") == 2 and n.endswith("/index.html"))
     pages = {}
     for name in paths:
         p = ROOT / name
@@ -108,7 +122,7 @@ def main():
                 page.links.append(page.meta["og:image"])
     home = pages.get(ROOT / "index.html")
     if home:
-        required = {"/preface/", "/birthday/22/"} | {"/" + n.removesuffix("index.html") for n in paths if n.startswith("writing/")}
+        required = {"/preface/", "/birthday/22/"} | {"/" + n.removesuffix("index.html") for n in paths if n.startswith(("writing/", "art/"))}
         check("works" in home.ids and required <= home.works, "Homepage missing work links")
     for p, page in pages.items():
         for raw in page.links:
@@ -117,7 +131,7 @@ def main():
                 check(dest.is_file(), f"{page.path}: missing local target {raw}")
                 if frag and dest in pages:
                     check(unquote(frag) in pages[dest].ids, f"{page.path}: missing anchor {raw}")
-    for p in (ROOT / "styles").glob("*.css"):
+    for p in list((ROOT / "styles").glob("*.css")) + [ROOT / n for n in art_paths if n.lower().endswith(".css")]:
         for match in re.finditer(r"url\(\s*(['\"]?)(.*?)\1\s*\)", p.read_text(encoding="utf-8"), re.S):
             dest, _ = resolve_local(match.group(2), p)
             if dest:

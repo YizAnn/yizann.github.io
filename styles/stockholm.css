@@ -1,0 +1,3 @@
+/* Initial reading layout; later art direction belongs here, not in the Markdown. */
+article p { white-space: pre-line; margin: 0 0 1.4em; }
+article { line-height: 1.95; }

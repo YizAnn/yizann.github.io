@@ -1,10 +1,10 @@
 (()=>{
   const el=document.querySelector('.hero');if(!el)return;
-  const mq=window.matchMedia("(prefers-reduced-motion: reduce)"),epoch=performance.now();let raf=0,px=0,py=0,last=0;
+  const mq=window.matchMedia("(prefers-reduced-motion: reduce)"),epoch=performance.now();let raf=0,px=0,py=0,last=0,visible=true;
   const reduced=()=>mq.matches;
   function canvas(c){if(!c)return null;const r=c.getBoundingClientRect(),w=r.width,h=r.height,d=Math.min(devicePixelRatio||1,1.8);if(!w||!h)return null;if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}const g=c.getContext("2d");if(!g)return null;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return{g,w,h};}
   function draw(now){
-   raf=0;if(document.hidden)return;
+   raf=0;if(document.hidden||!visible)return;
    const phase=reduced()?0:(now-epoch)/1000,t=reduced()?0:Math.min(1,Math.max(0,scrollY/Math.max(1,Math.min(innerHeight,document.documentElement.scrollHeight-innerHeight)))),ax=reduced()?0:px,ay=reduced()?0:py;
    el.style.setProperty("--p",String(t));el.style.setProperty("--x",String(ax));
    if(now-last>28||!last){
@@ -23,9 +23,11 @@
    }
    if(!reduced()&&!document.hidden)schedule()
   }
-  function schedule(){if(!raf&&!document.hidden)raf=requestAnimationFrame(draw)}
+  function schedule(){if(!raf&&!document.hidden&&visible)raf=requestAnimationFrame(draw)}
+  function pause(){if(raf)cancelAnimationFrame(raf);raf=0;}
+  if("IntersectionObserver" in window){const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(visible)refresh();else pause();});observer.observe(el);}
   function refresh(){last=0;schedule()}
   function pointer(e){if(e.pointerType==="mouse"){px=e.clientX/innerWidth-.5;py=e.clientY/innerHeight-.5;schedule()}}
   function leave(){px=py=0;schedule()}
-  window.addEventListener("scroll",schedule,{passive:true});window.addEventListener("resize",refresh,{passive:true});el.addEventListener("pointermove",pointer,{passive:true});el.addEventListener("pointerleave",leave);document.addEventListener("visibilitychange",refresh);mq.addEventListener?.("change",refresh);schedule();
+  window.addEventListener("scroll",schedule,{passive:true});window.addEventListener("resize",refresh,{passive:true});el.addEventListener("pointermove",pointer,{passive:true});el.addEventListener("pointerleave",leave);document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();else refresh();});if(mq.addEventListener)mq.addEventListener("change",refresh);else mq.addListener?.(refresh);schedule();
 })();

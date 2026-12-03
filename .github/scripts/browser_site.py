@@ -34,6 +34,7 @@ def main():
     origin = f"http://127.0.0.1:{server.server_port}"
     paths = ["/", "/preface/", "/birthday/22/", "/__missing_page_for_test__/"]
     paths += [f"/writing/{p.parent.name}/" for p in sorted((ROOT / "writing").glob("*/index.html"))]
+    paths += [f"/art/{p.parent.name}/" for p in sorted((ROOT / "art").glob("*/index.html"))]
     chrome = shutil.which("google-chrome") or shutil.which("chromium")
     if not chrome:
         raise RuntimeError("Chrome or Chromium is required")

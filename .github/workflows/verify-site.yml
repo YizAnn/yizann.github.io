@@ -1,0 +1,26 @@
+name: Website regression
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, maintenance/phase2d]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/verify_site.py
+      - run: |
+          for file in scripts/*.js; do node --check "$file"; done
+      - name: Install browser test dependency
+        run: |
+          python3 -m venv /tmp/yizann-test-venv
+          /tmp/yizann-test-venv/bin/pip install playwright==1.57.0
+      - name: Browser regression
+        run: /tmp/yizann-test-venv/bin/python .github/scripts/browser_site.py
